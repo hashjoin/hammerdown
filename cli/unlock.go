@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -34,8 +34,8 @@ Examples:
 
 var errUnlockRefused = errors.New("refusing to release the lock")
 
-func cmdUnlock(args []string) error {
-	c := newCommon("unlock", unlockUsage)
+func (a *app) cmdUnlock(args []string) error {
+	c := a.newCommon("unlock", unlockUsage)
 
 	var (
 		key, reason, confirmHost string

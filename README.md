@@ -175,6 +175,10 @@ func backends() []backend.Factory {
 }
 ```
 
+A backend that needs a client library lives in its own module instead, with a
+three-line `main` around `cli.Main`, so the core stays dependency-free. See
+[docs/extending.md](docs/extending.md#a-backend-with-its-own-dependencies).
+
 A backend provides an `Inventory` (what's out there), a `Processor` (how to
 roll one shard), a `Locker` (locks your other automation respects) and
 optional `Guards` (per-shard pre-flight checks). If your inventory can read
@@ -229,7 +233,8 @@ the same roof, named in the spirit of the 70s CB radio it borrows from:
 ## Project layout
 
 ```
-cmd/hammerdown/   CLI; backends.go is the injection point
+cmd/hammerdown/   the stock binary; backends.go is the injection point
+cli/              the CLI itself: cli.Main(version, backends)
 fleet/            Node model + Inventory interface
 filter/           keyspace/shard Spec parser + node predicates
 roll/             scheduler (Batch), LeaderAware processor, NodeOps, Window

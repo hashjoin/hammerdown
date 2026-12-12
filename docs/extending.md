@@ -43,7 +43,43 @@ type NodeOps interface {
 ```
 
 Wire it in `cmd/hammerdown/backends.go` and rebuild. That is the whole
-dependency-injection story: no init() registration, no plugins.
+dependency-injection story: no init() registration, no plugins. Order
+matters: the first backend in the list is the `--backend` default, so keep
+`sim` first.
+
+### A backend with its own dependencies
+
+The core module is standard-library only. A backend that needs a client
+library (client-go, a cloud SDK, a database driver) goes in its own module,
+with its own `main` that hands the stock backends plus yours to `cli.Main`:
+
+```go
+// github.com/you/hammerdown-k8s/cmd/hammerdown-k8s/main.go
+package main
+
+import (
+	"os"
+
+	"github.com/hashjoin/hammerdown/backend"
+	"github.com/hashjoin/hammerdown/backend/shell"
+	"github.com/hashjoin/hammerdown/backend/sim"
+	"github.com/hashjoin/hammerdown/cli"
+	"github.com/you/hammerdown-k8s/k8s"
+)
+
+var version = "dev"
+
+func main() {
+	os.Exit(cli.Main(version, []backend.Factory{
+		sim.NewFactory(), // first = the --backend default
+		shell.NewFactory(),
+		k8s.NewFactory(),
+	}))
+}
+```
+
+You get every command (`report`, `roll`, `unlock`, `sim`, `backends`) with
+your backend's flags in `-h`, without forking the CLI.
 
 ## Worked example: Vitess (sketch)
 

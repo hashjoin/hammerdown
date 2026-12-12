@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"errors"
@@ -17,7 +17,7 @@ const simUsage = `Manage the simulated demo fleet (11,000 nodes, 2,829 shards, 2
 Then use 'report' and 'roll' as you would on a real fleet.
 `
 
-func cmdSim(args []string) error {
+func (a *app) cmdSim(args []string) error {
 	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" {
 		fmt.Fprint(os.Stderr, simUsage)
 
@@ -28,7 +28,7 @@ func cmdSim(args []string) error {
 	case "init":
 		return simInit(args[1:])
 	case "stage":
-		return simStage(args[1:])
+		return a.simStage(args[1:])
 	default:
 		return fmt.Errorf("%w: unknown sim command %q", errUsage, args[0])
 	}
@@ -58,8 +58,12 @@ func simInit(args []string) error {
 	return nil
 }
 
-func simStage(args []string) error {
-	c := newCommon("sim stage", "Stage a build on (a slice of) the simulated fleet.\n")
+func (a *app) simStage(args []string) error {
+	c := a.newCommon("sim stage", "Stage a build on (a slice of) the simulated fleet.\n")
+	if c.fs.Lookup("sim-state") == nil {
+		// this binary doesn't compile in the sim backend; 'sim' still works
+		sim.NewFactory().RegisterFlags(c.fs)
+	}
 	to := c.fs.String("to", "", "build to stage, e.g. v20.0.1 (required)")
 	if err := c.parse(args); err != nil {
 		return err
