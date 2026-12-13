@@ -54,9 +54,11 @@ make demo        # the above, end to end
    `Failover` returns only once `from` is demoted and then swaps the roles.
 5. **Never fail over to a node that isn't on the primary's target build.**
    `roll.candidates` enforces this; don't bypass it.
-6. **Standard library only.** No new modules without a very good reason
-   (backends for specific systems may need a client library: keep those in
-   their own package so the core stays dependency-free).
+6. **Standard library only.** No new modules in `go.mod`, and no nested
+   `go.mod` in this repo. A backend that needs a client library lives in its
+   own repository, requiring a tagged hammerdown, with a `main` around
+   `cli.Main` (see `docs/extending.md`). A separate package here is not
+   enough: it still adds the library to this module's `go.mod`.
 7. **Re-read before you act.** A plan is a snapshot. The batch re-reads each
    shard under its lock (`Batch.Refresher`, `ErrStale`); a custom Processor
    calls `job.CheckRoles(ctx)` right before each node operation and returns
@@ -85,9 +87,9 @@ make demo        # the above, end to end
      `&lock.Dir{...}` is acceptable for single-operator use.
    - `Guards()` -> pre-flight checks (replication lag, backups, replacements).
 3. Add `<name>.NewFactory()` to `cmd/hammerdown/backends.go` (after `sim`,
-   which stays first as the default). If the backend needs a client library,
-   don't: put it in its own module with its own `main` calling `cli.Main`
-   (see `docs/extending.md`).
+   which stays first as the default). This is for standard-library
+   backends only; one that needs a client library goes in its own
+   repository instead (invariant 6).
 4. Tests: copy the shape of `backend/shell/shell_test.go` - fake the external
    system, run a real `roll.Batch` over 1-2 shards, assert the exact order of
    operations and that locks are released.

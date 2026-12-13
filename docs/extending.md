@@ -50,8 +50,10 @@ matters: the first backend in the list is the `--backend` default, so keep
 ### A backend with its own dependencies
 
 The core module is standard-library only. A backend that needs a client
-library (client-go, a cloud SDK, a database driver) goes in its own module,
-with its own `main` that hands the stock backends plus yours to `cli.Main`:
+library (client-go, a cloud SDK, a database driver) goes in **its own
+repository**, as a module that requires a tagged hammerdown
+(`require github.com/hashjoin/hammerdown v0.3.0`), with its own `main` that
+hands the stock backends plus yours to `cli.Main`:
 
 ```go
 // github.com/you/hammerdown-k8s/cmd/hammerdown-k8s/main.go
@@ -80,6 +82,12 @@ func main() {
 
 You get every command (`report`, `roll`, `unlock`, `sim`, `backends`) with
 your backend's flags in `-h`, without forking the CLI.
+
+Why a separate repository and not a nested `go.mod` in this one: a nested
+module needs its own prefixed tags (`backend/x/v0.1.0`), `go.work` or
+`replace` lines for local work, and its own CI jobs, and it muddies the
+core's zero-dependency promise. A separate repository pins hammerdown at a
+tag, releases on its own schedule and owns its dependencies.
 
 ## Worked example: Vitess (sketch)
 

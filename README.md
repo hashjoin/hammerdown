@@ -175,8 +175,10 @@ func backends() []backend.Factory {
 }
 ```
 
-A backend that needs a client library lives in its own module instead, with a
-three-line `main` around `cli.Main`, so the core stays dependency-free. See
+That's for backends built on the standard library. A backend that needs a
+client library (client-go, a cloud SDK, a database driver) lives in **its own
+repository**: it requires a tagged hammerdown and builds its own binary with a
+three-line `main` around `cli.Main`, so this module stays dependency-free. See
 [docs/extending.md](docs/extending.md#a-backend-with-its-own-dependencies).
 
 A backend provides an `Inventory` (what's out there), a `Processor` (how to

@@ -1,9 +1,10 @@
 // Package cli is the hammerdown command line: report, roll, unlock, sim,
 // backends and version.
 //
-// cmd/hammerdown is a thin main around [Main]. A binary that needs backends
-// with their own dependencies (client libraries the core module must not
-// import) lives in its own module and builds its own main the same way:
+// cmd/hammerdown is a thin main around [Main]. A backend with its own
+// dependencies (client libraries this module must not import) lives in its
+// own repository, requires a tagged hammerdown and builds its own main the
+// same way:
 //
 //	func main() {
 //		os.Exit(cli.Main(version, []backend.Factory{
