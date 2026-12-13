@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log"
 	"os"
-	"sort"
 	"strings"
 
 	"github.com/hashjoin/hammerdown/backend"
@@ -24,18 +23,18 @@ type common struct {
 	flt                       filter.Filter
 }
 
-func newCommon(name, usage string) *common {
+func (a *app) newCommon(name, usage string) *common {
 	c := &common{fs: flag.NewFlagSet(name, flag.ContinueOnError), factories: map[string]backend.Factory{}}
 
 	var names []string
-	for _, f := range backends() {
+	for _, f := range a.factories {
 		c.factories[f.Name()] = f
 		names = append(names, f.Name())
 		f.RegisterFlags(c.fs)
 	}
-	sort.Strings(names)
 
-	c.fs.StringVar(&c.backend, "backend", "sim", "backend: "+strings.Join(names, ", "))
+	// The first compiled-in backend is the default (sim, in the stock binary).
+	c.fs.StringVar(&c.backend, "backend", names[0], "backend: "+strings.Join(names, ", "))
 	c.fs.BoolVar(&c.debug, "debug", false, "verbose output (per-node plan, skip reasons)")
 
 	// where

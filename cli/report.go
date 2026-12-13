@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -9,8 +9,8 @@ import (
 	"github.com/hashjoin/hammerdown/report"
 )
 
-func cmdReport(args []string) error {
-	c := newCommon("report", "Print fleet state. --limit/--skip/--host/--cell scope the report.\n")
+func (a *app) cmdReport(args []string) error {
+	c := a.newCommon("report", "Print fleet state. --limit/--skip/--host/--cell scope the report.\n")
 	asJSON := c.fs.Bool("json", false, "emit JSON (for scripts and Claude)")
 	if err := c.parse(args); err != nil {
 		return err

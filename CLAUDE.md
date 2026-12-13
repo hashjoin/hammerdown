@@ -31,12 +31,13 @@ make demo        # the above, end to end
 | `roll/leader.go` | `LeaderAware` processor + `NodeOps` (Restart, Failover) |
 | `roll/refresh.go` | `Refresher`, `ErrStale`, `Job.CheckRoles`: re-read shards before acting |
 | `lock/lock.go` | `Locker`/`Lock`/`Breaker`, `HeldError` + `Memory` and `Dir` (pid liveness, heartbeat, `unlock.log`) |
-| `cmd/hammerdown/unlock.go` | `unlock`: inspect a lock, release only a provably gone holder |
+| `cli/cli.go` | `cli.Main(version, factories)`: the whole CLI; the first factory is the `--backend` default |
+| `cli/unlock.go` | `unlock`: inspect a lock, release only a provably gone holder |
 | `report/report.go` | ASCII + JSON reports |
 | `backend/backend.go` | `Backend` + `Factory` interfaces |
 | `backend/sim` | simulated 11,000-node fleet; reference backend |
 | `backend/shell` | script-driven backend; reference for templates/env |
-| `cmd/hammerdown/backends.go` | **the only place backends are wired in** |
+| `cmd/hammerdown/backends.go` | **where the stock binary's backends are wired in** |
 
 ## Invariants - never break these
 
@@ -53,9 +54,11 @@ make demo        # the above, end to end
    `Failover` returns only once `from` is demoted and then swaps the roles.
 5. **Never fail over to a node that isn't on the primary's target build.**
    `roll.candidates` enforces this; don't bypass it.
-6. **Standard library only.** No new modules without a very good reason
-   (backends for specific systems may need a client library: keep those in
-   their own package so the core stays dependency-free).
+6. **Standard library only.** No new modules in `go.mod`, and no nested
+   `go.mod` in this repo. A backend that needs a client library lives in its
+   own repository, requiring a tagged hammerdown, with a `main` around
+   `cli.Main` (see `docs/extending.md`). A separate package here is not
+   enough: it still adds the library to this module's `go.mod`.
 7. **Re-read before you act.** A plan is a snapshot. The batch re-reads each
    shard under its lock (`Batch.Refresher`, `ErrStale`); a custom Processor
    calls `job.CheckRoles(ctx)` right before each node operation and returns
@@ -83,7 +86,10 @@ make demo        # the above, end to end
    - `Locker()` -> a lock your other automation honours (Consul, etcd, topo).
      `&lock.Dir{...}` is acceptable for single-operator use.
    - `Guards()` -> pre-flight checks (replication lag, backups, replacements).
-3. Add `<name>.NewFactory()` to `cmd/hammerdown/backends.go`.
+3. Add `<name>.NewFactory()` to `cmd/hammerdown/backends.go` (after `sim`,
+   which stays first as the default). This is for standard-library
+   backends only; one that needs a client library goes in its own
+   repository instead (invariant 6).
 4. Tests: copy the shape of `backend/shell/shell_test.go` - fake the external
    system, run a real `roll.Batch` over 1-2 shards, assert the exact order of
    operations and that locks are released.
@@ -95,7 +101,7 @@ See `docs/extending.md` for a worked Vitess example and a non-database example.
 
 Add the field to `filter.Filter`, the predicate to `Match` (or `InScope` if
 it is a "where" filter reports should honour too), the flag in
-`cmd/hammerdown/common.go`, and a case in `filter/filter_test.go`. Return a
+`cli/common.go`, and a case in `filter/filter_test.go`. Return a
 human reason string for rejections; `--debug` prints them.
 
 ## Style

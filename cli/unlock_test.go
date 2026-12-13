@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -57,7 +57,7 @@ func TestCLIUnlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	unlock := func(extra ...string) int {
-		return run(append([]string{"unlock", "--backend", "shell", "--shell-inventory", "true", "--shell-lock-dir", dir}, extra...))
+		return mustApp(t).run(append([]string{"unlock", "--backend", "shell", "--shell-inventory", "true", "--shell-lock-dir", dir}, extra...))
 	}
 
 	// held by this (running) test process
@@ -94,7 +94,7 @@ func TestCLIUnlock(t *testing.T) {
 	}
 
 	// sim: in-memory locks, nothing to unlock
-	if code := run([]string{"unlock", "--sim-state", filepath.Join(dir, "fleet.json")}); code != exitFailures {
+	if code := mustApp(t).run([]string{"unlock", "--sim-state", filepath.Join(dir, "fleet.json")}); code != exitFailures {
 		t.Errorf("sim unlock exited %d", code)
 	}
 }

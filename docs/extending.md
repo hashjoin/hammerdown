@@ -43,7 +43,51 @@ type NodeOps interface {
 ```
 
 Wire it in `cmd/hammerdown/backends.go` and rebuild. That is the whole
-dependency-injection story: no init() registration, no plugins.
+dependency-injection story: no init() registration, no plugins. Order
+matters: the first backend in the list is the `--backend` default, so keep
+`sim` first.
+
+### A backend with its own dependencies
+
+The core module is standard-library only. A backend that needs a client
+library (client-go, a cloud SDK, a database driver) goes in **its own
+repository**, as a module that requires a tagged hammerdown
+(`require github.com/hashjoin/hammerdown v0.3.0`), with its own `main` that
+hands the stock backends plus yours to `cli.Main`:
+
+```go
+// github.com/you/hammerdown-k8s/cmd/hammerdown-k8s/main.go
+package main
+
+import (
+	"os"
+
+	"github.com/hashjoin/hammerdown/backend"
+	"github.com/hashjoin/hammerdown/backend/shell"
+	"github.com/hashjoin/hammerdown/backend/sim"
+	"github.com/hashjoin/hammerdown/cli"
+	"github.com/you/hammerdown-k8s/k8s"
+)
+
+var version = "dev"
+
+func main() {
+	os.Exit(cli.Main(version, []backend.Factory{
+		sim.NewFactory(), // first = the --backend default
+		shell.NewFactory(),
+		k8s.NewFactory(),
+	}))
+}
+```
+
+You get every command (`report`, `roll`, `unlock`, `sim`, `backends`) with
+your backend's flags in `-h`, without forking the CLI.
+
+Why a separate repository and not a nested `go.mod` in this one: a nested
+module needs its own prefixed tags (`backend/x/v0.1.0`), `go.work` or
+`replace` lines for local work, and its own CI jobs, and it muddies the
+core's zero-dependency promise. A separate repository pins hammerdown at a
+tag, releases on its own schedule and owns its dependencies.
 
 ## Worked example: Vitess (sketch)
 

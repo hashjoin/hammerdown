@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bufio"
@@ -37,8 +37,8 @@ Examples:
 
 var errInterrupted = errors.New("interrupted")
 
-func cmdRoll(args []string) error {
-	c := newCommon("roll", rollUsage)
+func (a *app) cmdRoll(args []string) error {
+	c := a.newCommon("roll", rollUsage)
 	c.targetFlags()
 
 	var (
