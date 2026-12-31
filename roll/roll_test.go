@@ -123,6 +123,36 @@ func (t *trackingProcessor) ProcessShard(ctx context.Context, job *Job) error {
 	return t.inner.ProcessShard(ctx, job)
 }
 
+func TestProgressCountsShards(t *testing.T) {
+	shards := Plan(fleetOf(1, 2, 2), &filter.Filter{})
+	b := &Batch{Workers: 1, DryRun: true, Log: quiet}
+	observed := make(chan Progress, len(shards))
+	b.Processor = ProcessorFunc(func(_ context.Context, j *Job) error {
+		observed <- b.Progress()
+		j.Fail(j.Shard.Targets[0], ErrReplica)
+		j.Fail(j.Shard.Targets[1], ErrReplica)
+
+		return errors.New("shard failed too")
+	})
+
+	if got := b.Progress(); got != (Progress{}) {
+		t.Fatalf("before run: %+v", got)
+	}
+	if _, err := b.Run(context.Background(), shards); !errors.Is(err, ErrFailures) {
+		t.Fatalf("run: %v", err)
+	}
+	close(observed)
+	for done := 0; done < len(shards); done++ {
+		want := Progress{Done: done, InFlight: 1, Failed: done}
+		if got := <-observed; got != want {
+			t.Errorf("got %+v, want %+v", got, want)
+		}
+	}
+	if got := b.Progress(); got != (Progress{Done: 2, Failed: 2}) {
+		t.Errorf("after run: %+v", got)
+	}
+}
+
 func TestRollConvergesAndRespectsWorkers(t *testing.T) {
 	nodes := fleetOf(4, 25, 2)
 	shards := Plan(nodes, &filter.Filter{})

@@ -136,6 +136,11 @@ and `--json` for scripts (and for Claude).
 
 ## Speed and safety knobs
 
+When stderr is a terminal, a long `roll` shows one updating line with shards
+done, in flight and failed. The ETA uses the average rate of completed shards.
+Multiple failures in one shard count once. Redirect stderr to keep just the
+logs. The report on stdout stays the same.
+
 | Flag | Default | |
 |---|---|---|
 | `--workers` | 8 | max shards in flight across the fleet |

@@ -136,7 +136,6 @@ func (a *app) cmdRoll(args []string) error {
 	b.Locker = be.Locker()
 	b.Refresher = roll.InventoryRefresher(be.Inventory())
 	b.Guards = be.Guards()
-	b.Log = log.New(os.Stderr, "", logFlags)
 	b.LockReason = "hammerdown roll by " + whoami()
 	if jitterF >= 0 {
 		if la, ok := b.Processor.(*roll.LeaderAware); ok {
@@ -144,6 +143,7 @@ func (a *app) cmdRoll(args []string) error {
 		}
 	}
 
+	stopProgress := startProgress(&b, len(shards), os.Stderr)
 	go handleSignals(&b, abort)
 
 	fmt.Printf("--------- Rolling ---------\n")
@@ -155,6 +155,7 @@ func (a *app) cmdRoll(args []string) error {
 	}
 
 	res, runErr := b.Run(hard, shards)
+	stopProgress()
 	if res != nil {
 		report.WriteResult(os.Stdout, res)
 	}
@@ -174,18 +175,18 @@ func handleSignals(b *roll.Batch, abort context.CancelCauseFunc) {
 		switch i {
 		case 1:
 			if s == syscall.SIGHUP {
-				log.Printf("received %s (terminal gone?): draining - in-flight operations finish, locks are released", s)
+				b.Log.Printf("received %s (terminal gone?): draining - in-flight operations finish, locks are released", s)
 				b.Drain(fmt.Errorf("%w: received %s", errInterrupted, s))
 
 				continue
 			}
-			log.Printf("received %s: draining - in-flight operations finish, nothing new starts (again to abort)", s)
+			b.Log.Printf("received %s: draining - in-flight operations finish, nothing new starts (again to abort)", s)
 			b.Drain(fmt.Errorf("%w: received %s", errInterrupted, s))
 		case 2:
-			log.Printf("received %s again: aborting in-flight operations (again to exit immediately)", s)
+			b.Log.Printf("received %s again: aborting in-flight operations (again to exit immediately)", s)
 			abort(fmt.Errorf("%w: received %s twice", errInterrupted, s))
 		default:
-			log.Printf("received %s a third time: exiting NOW - check for leftover locks", s)
+			b.Log.Printf("received %s a third time: exiting NOW - check for leftover locks", s)
 			os.Exit(130)
 		}
 	}

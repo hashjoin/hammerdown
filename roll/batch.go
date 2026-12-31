@@ -122,7 +122,26 @@ type Batch struct {
 	pendingDrain error
 	primaryFails int
 	replicaFails int
+	inFlight     int
+	failedShards map[string]struct{}
 	res          *Result
+}
+
+// Progress counts shards, not individual node failures. Done includes failed shards.
+type Progress struct {
+	Done, InFlight, Failed int
+}
+
+// Progress returns a snapshot safe to read while Run is processing shards.
+func (b *Batch) Progress() Progress {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	if b.res == nil {
+		return Progress{}
+	}
+
+	return Progress{Done: b.res.ShardsDone, InFlight: b.inFlight, Failed: len(b.failedShards)}
 }
 
 // Failure is one recorded failure.
@@ -188,7 +207,7 @@ func (b *Batch) Run(parent context.Context, shards []*Shard) (*Result, error) {
 		b.LockValidateInterval = 30 * time.Second
 	}
 
-	b.res = &Result{Started: b.clock(), Planned: Stats(shards)}
+	result := &Result{Started: b.clock(), Planned: Stats(shards)}
 	for _, s := range shards {
 		if s.planned == nil { // built by hand, not by Plan
 			s.planned = snapshot(s.Members)
@@ -203,6 +222,8 @@ func (b *Batch) Run(parent context.Context, shards []*Shard) (*Result, error) {
 	defer stop(nil)
 
 	b.mu.Lock()
+	b.res = result
+	b.failedShards = make(map[string]struct{})
 	b.stopCtx, b.stop = stopCtx, stop
 	if b.pendingDrain != nil {
 		stop(b.pendingDrain)
@@ -377,6 +398,10 @@ func (b *Batch) dispatch(ctx, opCtx context.Context, keyspace string, shards []*
 }
 
 func (b *Batch) runShard(ctx context.Context, s *Shard, worker int) {
+	b.mu.Lock()
+	b.inFlight++
+	b.mu.Unlock()
+
 	job := &Job{Shard: s, DryRun: b.DryRun, Worker: worker, batch: b, stopCtx: b.stopCtx}
 
 	job.Logf("processing %s (%d node(s))", s.Key(), len(s.Targets))
@@ -384,12 +409,14 @@ func (b *Batch) runShard(ctx context.Context, s *Shard, worker int) {
 	shardErr := func(err error) {
 		job.Logf("ERROR: %v", err)
 		b.mu.Lock()
+		b.failedShards[s.Key()] = struct{}{}
 		b.res.ShardFailures = append(b.res.ShardFailures, Failure{Shard: s.Key(), Err: err})
 		b.mu.Unlock()
 	}
 
 	defer func() {
 		b.mu.Lock()
+		b.inFlight--
 		b.res.ShardsDone++
 		b.mu.Unlock()
 	}()
@@ -480,6 +507,7 @@ func (b *Batch) countFailure(shard string, n *fleet.Node, err error) {
 	if n != nil {
 		name = n.String()
 	}
+	b.failedShards[shard] = struct{}{}
 	b.res.NodeFailures = append(b.res.NodeFailures, Failure{Shard: shard, Node: name, Err: err})
 
 	if errors.Is(err, ErrPrimary) {
